@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>QuizApp — Admin</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
+  <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const { useState, useEffect } = React;
+const token = localStorage.getItem('token');
+const role = localStorage.getItem('role');
+
+if (!token || role !== 'admin') window.location = '/index.html';
+
+function App() {
+  const [tab, setTab] = useState('quiz');
+  const [quizzes, setQuizzes] = useState([]);
+  const [msg, setMsg] = useState('');
+
+  const [quizForm, setQuizForm] = useState({
+    title: '', duration_seconds: 600, negative_marks: 0
+  });
+
+  const [qForm, setQForm] = useState({
+    quiz_id: '', question: '',
+    option_a: '', option_b: '', option_c: '', option_d: '',
+    correct: 'A', marks: 1
+  });
+
+  const [csvFile, setCsvFile] = useState(null);
+  const [stats, setStats] = useState(null);
+  const [statsQuizId, setStatsQuizId] = useState('');
+
+  useEffect(() => {
+    fetch('/api/quiz', { headers: { Authorization: `Bearer ${token}` } })
+      .then(r => r.json()).then(setQuizzes);
+  }, []);
+
+  function showMsg(m) {
+    setMsg(m);
+    setTimeout(() => setMsg(''), 3000);
+  }
+
+  async function createQuiz(e) {
+    e.preventDefault();
+    const res = await fetch('/api/admin/quiz', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify(quizForm)
+    });
+    const data = await res.json();
+    showMsg(`Quiz created! ID: ${data.id}`);
+    setQuizForm({ title: '', duration_seconds: 600, negative_marks: 0 });
+    fetch('/api/quiz', { headers: { Authorization: `Bearer ${token}` } })
+      .then(r => r.json()).then(setQuizzes);
+  }
+
+  async function addQuestion(e) {
+    e.preventDefault();
+    await fetch('/api/admin/question', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify(qForm)
+    });
+    showMsg('Question added successfully!');
+    setQForm({ quiz_id: '', question: '', option_a: '', option_b: '', option_c: '', option_d: '', correct: 'A', marks: 1 });
+  }
+
+  async function uploadCSV(e) {
+    e.preventDefault();
+    if (!csvFile) return showMsg('Please select a CSV file first');
+    const formData = new FormData();
+    formData.append('file', csvFile);
+    const res = await fetch('/api/admin/upload', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+      body: formData
+    });
+    const data = await res.json();
+    showMsg(`Imported ${data.imported} questions!`);
+    setCsvFile(null);
+  }
+
+  async function loadStats(e) {
+    e.preventDefault();
+    const res = await fetch(`/api/admin/stats/${statsQuizId}`, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+    const data = await res.json();
+    setStats(data);
+  }
+
+  function logout() {
+    localStorage.clear();
+    window.location = '/index.html';
+  }
+
+  return (
+    <div className="container py-4">
+      <div className="d-flex justify-content-between align-items-center mb-4">
+        <h4 className="mb-0">Admin Panel</h4>
+        <button className="btn btn-outline-danger btn-sm" onClick={logout}>Logout</button>
+      </div>
+
+      {msg && <div className="alert alert-success py-2">{msg}</div>}
+
+      <ul className="nav nav-tabs mb-4">
+        <li className="nav-item">
+          <button className={`nav-link ${tab==='quiz'?'active':''}`} onClick={()=>setTab('quiz')}>
+            Create Quiz
+          </button>
+        </li>
+        <li className="nav-item">
+          <button className={`nav-link ${tab==='question'?'active':''}`} onClick={()=>setTab('question')}>
+            Add Question
+          </button>
+        </li>
+        <li className="nav-item">
+          <button className={`nav-link ${tab==='upload'?'active':''}`} onClick={()=>setTab('upload')}>
+            Bulk Upload
+          </button>
+        </li>
+        <li className="nav-item">
+          <button className={`nav-link ${tab==='stats'?'active':''}`} onClick={()=>setTab('stats')}>
+            Analytics
+          </button>
+        </li>
+      </ul>
+
+      {tab === 'quiz' && (
+        <div className="card p-4" style={{maxWidth:500}}>
+          <h5 className="mb-3">Create New Quiz</h5>
+          <form onSubmit={createQuiz}>
+            <div className="mb-3">
+              <label className="form-label">Quiz Title</label>
+              <input className="form-control" placeholder="e.g. Science Quiz"
+                value={quizForm.title}
+                onChange={e=>setQuizForm({...quizForm,title:e.target.value})} required />
+            </div>
+            <div className="mb-3">
+              <label className="form-label">Duration (seconds)</label>
+              <input className="form-control" type="number"
+                value={quizForm.duration_seconds}
+                onChange={e=>setQuizForm({...quizForm,duration_seconds:e.target.value})} />
+              <small className="text-muted">600 = 10 minutes</small>
+            </div>
+            <div className="mb-3">
+              <label className="form-label">Negative Marks per wrong answer</label>
+              <input className="form-control" type="number" step="0.25"
+                value={quizForm.negative_marks}
+                onChange={e=>setQuizForm({...quizForm,negative_marks:e.target.value})} />
+              <small className="text-muted">0 = no negative marking</small>
+            </div>
+            <button className="btn btn-primary w-100">Create Quiz</button>
+          </form>
+        </div>
+      )}
+
+      {tab === 'question' && (
+        <div className="card p-4" style={{maxWidth:600}}>
+          <h5 className="mb-3">Add Question</h5>
+          <form onSubmit={addQuestion}>
+            <div className="mb-3">
+              <label className="form-label">Select Quiz</label>
+              <select className="form-select"
+                value={qForm.quiz_id}
+                onChange={e=>setQForm({...qForm,quiz_id:e.target.value})} required>
+                <option value="">-- Select Quiz --</option>
+                {quizzes.map(q => <option key={q.id} value={q.id}>{q.title}</option>)}
+              </select>
+            </div>
+            <div className="mb-3">
+              <label className="form-label">Question</label>
+              <textarea className="form-control" rows={2}
+                placeholder="Type your question here"
+                value={qForm.question}
+                onChange={e=>setQForm({...qForm,question:e.target.value})} required />
+            </div>
+            <div className="row g-2 mb-3">
+              {['a','b','c','d'].map(opt => (
+                <div key={opt} className="col-6">
+                  <label className="form-label">Option {opt.toUpperCase()}</label>
+                  <input className="form-control"
+                    placeholder={`Option ${opt.toUpperCase()}`}
+                    value={qForm[`option_${opt}`]}
+                    onChange={e=>setQForm({...qForm,[`option_${opt}`]:e.target.value})} required />
+                </div>
+              ))}
+            </div>
+            <div className="row g-2 mb-3">
+              <div className="col-6">
+                <label className="form-label">Correct Answer</label>
+                <select className="form-select"
+                  value={qForm.correct}
+                  onChange={e=>setQForm({...qForm,correct:e.target.value})}>
+                  <option value="A">A</option>
+                  <option value="B">B</option>
+                  <option value="C">C</option>
+                  <option value="D">D</option>
+                </select>
+              </div>
+              <div className="col-6">
+                <label className="form-label">Marks</label>
+                <input className="form-control" type="number"
+                  value={qForm.marks}
+                  onChange={e=>setQForm({...qForm,marks:e.target.value})} />
+              </div>
+            </div>
+            <button className="btn btn-primary w-100">Add Question</button>
+          </form>
+        </div>
+      )}
+
+      {tab === 'upload' && (
+        <div className="card p-4" style={{maxWidth:500}}>
+          <h5 className="mb-3">Bulk Upload Questions via CSV</h5>
+          <div className="alert alert-info" style={{fontSize:13}}>
+            CSV format required:<br/>
+            <code>quiz_id, question, option_a, option_b, option_c, option_d, correct, marks</code>
+          </div>
+          <form onSubmit={uploadCSV}>
+            <div className="mb-3">
+              <label className="form-label">Select CSV File</label>
+              <input className="form-control" type="file" accept=".csv"
+                onChange={e=>setCsvFile(e.target.files[0])} />
+            </div>
+            <button className="btn btn-primary w-100">Upload Questions</button>
+          </form>
+        </div>
+      )}
+
+      {tab === 'stats' && (
+        <div className="card p-4" style={{maxWidth:500}}>
+          <h5 className="mb-3">Quiz Analytics</h5>
+          <form onSubmit={loadStats} className="d-flex gap-2 mb-4">
+            <select className="form-select"
+              value={statsQuizId}
+              onChange={e=>setStatsQuizId(e.target.value)} required>
+              <option value="">-- Select Quiz --</option>
+              {quizzes.map(q => <option key={q.id} value={q.id}>{q.title}</option>)}
+            </select>
+            <button className="btn btn-primary">Load</button>
+          </form>
+
+          {stats && (
+            <div className="row g-3">
+              <div className="col-4">
+                <div className="card text-center p-3 bg-light">
+                  <h3 className="mb-0">{stats.attempts}</h3>
+                  <small className="text-muted">Total Attempts</small>
+                </div>
+              </div>
+              <div className="col-4">
+                <div className="card text-center p-3 bg-light">
+                  <h3 className="mb-0">{stats.avg_score ? Number(stats.avg_score).toFixed(1) : 0}</h3>
+                  <small className="text-muted">Average Score</small>
+                </div>
+              </div>
+              <div className="col-4">
+                <div className="card text-center p-3 bg-light">
+                  <h3 className="mb-0">{stats.top_score || 0}</h3>
+                  <small className="text-muted">Top Score</small>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App/>);
+</script>
+</body>
+</html>

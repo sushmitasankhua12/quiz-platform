@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>QuizApp — Login</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
+  <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const { useState } = React;
+
+function App() {
+  const [mode, setMode] = useState('login');
+  const [form, setForm] = useState({ name:'', email:'', password:'' });
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
+
+  async function submit(e) {
+    e.preventDefault();
+    setLoading(true);
+    const url = mode === 'login' ? '/api/auth/login' : '/api/auth/register';
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(form)
+    });
+    const data = await res.json();
+    setLoading(false);
+    if (data.error) return setError(data.error);
+    if (mode === 'login') {
+      localStorage.setItem('token', data.token);
+      localStorage.setItem('role', data.role);
+      localStorage.setItem('name', data.name);
+      window.location = data.role === 'admin' ? '/admin.html' : '/dashboard.html';
+    } else {
+      setMode('login');
+      setError('Registered successfully! Please log in.');
+    }
+  }
+
+  return (
+    <div className="container d-flex justify-content-center align-items-center" style={{minHeight:'100vh', background:'#1a1a2e'}}>
+      <div className="card p-4 shadow" style={{width:400}}>
+        <h4 className="mb-1 text-center">QuizApp</h4>
+        <p className="text-center text-muted mb-4">{mode === 'login' ? 'Login to continue' : 'Create an account'}</p>
+        {error && <div className="alert alert-info py-2">{error}</div>}
+        <form onSubmit={submit}>
+          {mode === 'register' &&
+            <input className="form-control mb-2" placeholder="Your name"
+              value={form.name} onChange={e=>setForm({...form,name:e.target.value})} required />
+          }
+          <input className="form-control mb-2" type="email" placeholder="Email address"
+            value={form.email} onChange={e=>setForm({...form,email:e.target.value})} required />
+          <input className="form-control mb-3" type="password" placeholder="Password"
+            value={form.password} onChange={e=>setForm({...form,password:e.target.value})} required />
+          <button className="btn btn-primary w-100" style={{background:'#7c3aed', color:'white', border:'none'}} disabled={loading}>
+            {loading ? 'Please wait...' : mode === 'login' ? 'Login' : 'Register'}
+          </button>
+        </form>
+        <p className="text-center mt-3 mb-0" style={{fontSize:14}}>
+          {mode === 'login'
+            ? <span>No account? <a href="#" onClick={()=>{setMode('register');setError('')}}>Register here</a></span>
+            : <span>Have account? <a href="#" onClick={()=>{setMode('login');setError('')}}>Login here</a></span>
+          }
+        </p>
+      </div>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App/>);
+</script>
+</body>
+</html>

@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>QuizApp — Dashboard</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
+  <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const { useState, useEffect } = React;
+const token = localStorage.getItem('token');
+const name = localStorage.getItem('name');
+
+if (!token) window.location = '/index.html';
+
+function App() {
+  const [quizzes, setQuizzes] = useState([]);
+
+  useEffect(() => {
+    fetch('/api/quiz', { headers: { Authorization: `Bearer ${token}` } })
+      .then(r => r.json()).then(setQuizzes);
+  }, []);
+
+  function logout() {
+    localStorage.clear();
+    window.location = '/index.html';
+  }
+
+  return (
+    <div className="container py-4">
+      <div className="d-flex justify-content-between align-items-center mb-4">
+        <div>
+          <h4 className="mb-0">Welcome, {name}!</h4>
+          <p className="text-muted mb-0">Choose a quiz to start</p>
+        </div>
+        <div className="d-flex gap-2">
+          <a href="/leaderboard.html" className="btn btn-outline-secondary btn-sm">Leaderboard</a>
+          <button className="btn btn-outline-danger btn-sm" onClick={logout}>Logout</button>
+        </div>
+      </div>
+
+      {quizzes.length === 0 &&
+        <div className="alert alert-info">No quizzes available yet. Check back later!</div>
+      }
+
+      <div className="row g-3">
+        {quizzes.map(q => (
+          <div key={q.id} className="col-md-4">
+            <div className="card h-100 p-3">
+              <h5>{q.title}</h5>
+              <p className="text-muted mb-1" style={{fontSize:14}}>
+                Duration: {Math.floor(q.duration_seconds/60)} minutes
+              </p>
+              <p className="text-muted mb-3" style={{fontSize:14}}>
+                Negative marks: {q.negative_marks}
+              </p>
+              <a href={`/quiz.html?id=${q.id}`} className="btn btn-primary mt-auto">
+                Start Quiz
+              </a>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App/>);
+</script>
+</body>
+</html>
